@@ -120,6 +120,22 @@ describe("ImportDeclaration API", function () {
         expect(importSpecifiers.length).toBe(3);
       });
 
+      it("inserts an ImportDeclaration when called on a File", function () {
+        const file = recast.parse('import FooBar from "XYZ";', {
+          parser: getParser(),
+        });
+
+        Collection.fromNodes([file]).insertImportDeclaration("@foo/bar", [
+          b.importDefaultSpecifier(b.identifier("Foo")),
+        ]);
+
+        const imports =
+          Collection.fromNodes([file]).findImportDeclarations("@foo/bar");
+
+        expect(imports.length).toBe(1);
+        expect(file.program.body[0]).toBe(imports.paths()[0].value);
+      });
+
       it("does not insert duplicate ImportDeclarations", function () {
         Collection.fromNodes(nodes).insertImportDeclaration("@foo/baz", [
           b.importDefaultSpecifier(b.identifier("Foo")),
