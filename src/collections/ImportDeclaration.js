@@ -44,8 +44,11 @@ const globalMethods = {
     );
 
     return this.forEach((path) => {
-      if (path.value.type === "Program") {
-        path.value.body.unshift(importDeclaration);
+      const program = types.File.check(path.value)
+        ? path.value.program
+        : path.value;
+      if (types.Program.check(program)) {
+        program.body.unshift(importDeclaration);
       }
     });
   },
