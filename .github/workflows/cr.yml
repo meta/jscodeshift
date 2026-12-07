@@ -9,13 +9,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v2
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20.x
-          cache: yarn
+          node-version: 24
+          cache: npm
       - name: Install dependencies
-        run: yarn --frozen-lockfile
+        run: npm ci
       - name: Preview
         run: npx pkg-pr-new@0.0.24 publish --compact
