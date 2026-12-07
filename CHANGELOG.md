@@ -1,5 +1,37 @@
 # Changelog
 
+## 17.4.1
+
+### Patch Changes
+
+- 67334bd: Accept the source as a plain string in `applyTransform`
+
+  The README shows `applyTransform(transform, options, 'input')`, but the helper
+  passed the string straight to the transform as the file object, so transforms
+  that read `file.source` threw. A string input is now wrapped in
+  `{source: input}`.
+
+- 938bc3c: Fix `insertBefore` and `insertAfter` throwing "does not match type array" when called on the declaration of an `export` statement
+
+  Paths such as the `declaration` of `export function foo() {}` or `export interface Foo {}` are a single child of the export statement, not a list item. The new nodes are now inserted before or after the export statement itself.
+
+- 71f5a0d: Honor `--fail-on-error` when `--silent` is enabled.
+- 7a8606b: Fix a negated pattern such as `!.jenkins/` in an `--ignore-config` file (or `--ignore-pattern`, `--gitignore`) making jscodeshift ignore every file
+
+  Patterns starting with `!` were handed to picomatch as is, and picomatch reads a leading `!` as "anything except", so a single negated line matched almost every path. A leading `!` now re-includes paths ignored by an earlier pattern, and the last pattern that matches a path decides whether it is ignored, as in `.gitignore`. Use `\!` for a pattern that starts with a literal `!`.
+
+- b9c97fd: Fix `insertImportDeclaration` doing nothing when called on the collection returned by `j(source)`
+
+  The root collection holds a `File` node, but the import was only inserted into `Program` nodes. It is now inserted into the program of a `File` as well.
+
+- 0437ce3: Fix `hasAttributes` never matching an attribute whose value is written as an expression, like `<Foo count={1} flag={true} name={'bar'} />`
+
+  The filter compared the expected value against the attribute's AST node instead of the value that node carries, and compared it with `===` to a string. Both are fixed: literal values inside a `JSXExpressionContainer` are unwrapped, and the comparison is made between the string forms, so `{count: 1}` and `{count: '1'}` now match `count={1}` the way `{name: 'bar'}` has always matched `name="bar"`. Callback filters now receive the attribute value for expression attributes too, consistent with the `null` they already receive for an attribute that has no value.
+
+- 25c5646: Fix `renameTo` changing export specifiers
+
+  Renaming a variable that is exported with `export { foo }` now produces `export { newFoo as foo }` instead of changing the exported name, and specifiers re-exported from another module (`export { foo } from 'module'`) are no longer renamed.
+
 ## 17.4.0
 
 ### Minor Changes
