@@ -295,6 +295,23 @@ describe('VariableDeclarators', function() {
         ).toBe(1);
       })
     });
+
+    ['babylon', 'ts', 'tsx'].forEach(function(parserName) {
+      it('keeps the key of a shorthand property with the ' + parserName + ' parser', function () {
+        const ast = recast.parse(
+          'const foo = 1;\nexport const obj = { foo };',
+          {parser: getParser(parserName)}
+        );
+        nodes = [ast.program];
+
+        Collection.fromNodes(nodes)
+          .findVariableDeclarators('foo').renameTo('bar');
+
+        expect(recast.print(ast).code).toBe(
+          'const bar = 1;\nexport const obj = { foo: bar };'
+        );
+      });
+    });
   });
 
 });
