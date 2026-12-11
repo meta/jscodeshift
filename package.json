@@ -8,6 +8,7 @@
   },
   "bugs": "https://github.com/meta/jscodeshift/issues",
   "main": "index.js",
+  "types": "index.d.ts",
   "scripts": {
     "clean": "rm -rf dist/",
     "prepare": "npm run clean && cp -R src/ dist/",
