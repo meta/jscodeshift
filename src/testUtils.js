@@ -35,6 +35,7 @@ function applyTransform(module, options, input, testOptions = {}) {
       jscodeshift,
       j: jscodeshift,
       stats: () => {},
+      report: () => {},
     },
     options || {}
   );

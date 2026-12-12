@@ -82,6 +82,17 @@ describe('testUtils', () => {
       'should run sync defineInlineTest'
     );
 
+    testUtils.defineInlineTest(
+      (file, api, options) => {
+        api.report('Renaming sum to addition');
+        return testSyncTransform(file, api, options);
+      },
+      null,
+      testInputSource,
+      expectedInlineOutput,
+      'should run transforms that call api.report'
+    );
+
     testUtils.defineSnapshotTest(
       testSyncTransform,
       null,

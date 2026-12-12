@@ -475,6 +475,7 @@ This results in a directory structure like this:
 A simple example of unit tests is bundled in the [sample directory](sample).
 
 The `testUtils` module exposes a number of useful helpers for unit testing.
+Calls to `api.stats()` and `api.report()` have no effect in these helpers.
 
 #### `defineTest`
 
