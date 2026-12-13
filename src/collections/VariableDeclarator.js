@@ -64,6 +64,174 @@ const filterMethods = {
 };
 
 /**
+ * Whether the given declaration is visible only inside the block that
+ * contains it (`let`, `const`, classes and functions), unlike `var`.
+ */
+function isBlockScoped(node) {
+  return (
+    (types.VariableDeclaration.check(node) && node.kind !== 'var') ||
+    types.ClassDeclaration.check(node) ||
+    types.FunctionDeclaration.check(node)
+  );
+}
+
+/**
+ * Whether the given node opens a block that `let` and `const` declarations
+ * are scoped to.
+ */
+function isBlock(node) {
+  return (
+    types.BlockStatement.check(node) ||
+    types.Program.check(node) ||
+    types.SwitchStatement.check(node) ||
+    types.ForStatement.check(node) ||
+    types.ForInStatement.check(node) ||
+    types.ForOfStatement.check(node) ||
+    (types.StaticBlock && types.StaticBlock.check(node)) ||
+    (types.TSModuleBlock && types.TSModuleBlock.check(node))
+  );
+}
+
+/**
+ * Finds the closest block around the given path, without leaving the scope
+ * that `scopePath` belongs to.
+ */
+function findBlockPath(path, scopePath) {
+  let blockPath = path.parent;
+  while (
+    blockPath &&
+    blockPath !== scopePath &&
+    !isBlock(blockPath.node)
+  ) {
+    blockPath = blockPath.parent;
+  }
+  return blockPath || scopePath;
+}
+
+/**
+ * Whether the given pattern (the left side of a declaration) binds `name`.
+ */
+function patternBindsName(pattern, name) {
+  if (!pattern) {
+    return false;
+  }
+  switch (pattern.type) {
+    case 'Identifier':
+      return pattern.name === name;
+    case 'ObjectPattern':
+      return pattern.properties.some(
+        property => patternBindsName(property.value || property.argument, name)
+      );
+    case 'ArrayPattern':
+      return pattern.elements.some(
+        element => patternBindsName(element, name)
+      );
+    case 'AssignmentPattern':
+      return patternBindsName(pattern.left, name);
+    default:
+      // RestElement, RestProperty, SpreadElementPattern, ...
+      return patternBindsName(pattern.argument, name);
+  }
+}
+
+/**
+ * Whether the given block itself declares a block scoped binding for `name`.
+ */
+function blockDeclaresName(block, name) {
+  let statements;
+  if (types.SwitchStatement.check(block)) {
+    statements = [].concat(...block.cases.map(c => c.consequent));
+  } else if (types.ForStatement.check(block)) {
+    statements = [block.init];
+  } else if (
+    types.ForInStatement.check(block) ||
+    types.ForOfStatement.check(block)
+  ) {
+    statements = [block.left];
+  } else {
+    statements = block.body;
+  }
+
+  return statements.some(statement => {
+    if (
+      types.ExportNamedDeclaration.check(statement) ||
+      types.ExportDefaultDeclaration.check(statement)
+    ) {
+      statement = statement.declaration;
+    }
+    if (!isBlockScoped(statement)) {
+      return false;
+    }
+    if (types.VariableDeclaration.check(statement)) {
+      return statement.declarations.some(
+        declarator => patternBindsName(declarator.id, name)
+      );
+    }
+    return patternBindsName(statement.id, name);
+  });
+}
+
+/**
+ * Whether the identifier at `path` is outside of the block scope that
+ * `rootPath` stands for: either a block between the two declares its own
+ * block scoped binding for `name`, or the identifier is in a part of
+ * `rootPath` that its declarations are not visible in.
+ */
+function isOutOfBlockScope(path, rootPath, name) {
+  let child = path;
+  let parent = path.parent;
+  while (parent) {
+    // The discriminant of a `switch` is not part of the block of its cases.
+    const inBlock = isBlock(parent.node) && !(
+      types.SwitchStatement.check(parent.node) &&
+      child.name === 'discriminant'
+    );
+    if (parent === rootPath) {
+      return isBlock(parent.node) && !inBlock;
+    }
+    if (inBlock && blockDeclaresName(parent.node, name)) {
+      return true;
+    }
+    child = parent;
+    parent = parent.parent;
+  }
+  return false;
+}
+
+/**
+ * Whether the given function or program scope declares `name`.
+ *
+ * `scope.declares()` also reports block scoped declarations in nested
+ * blocks, which are not visible in the whole scope. Those are handled by
+ * `isOutOfBlockScope`, so they are ignored here.
+ */
+function scopeDeclaresName(scope, name) {
+  if (!scope.declares(name)) {
+    return false;
+  }
+  const scopePath = scope.path;
+  const scopeBlock = types.Program.check(scopePath.node) ?
+    scopePath.node :
+    scopePath.node.body;
+  return scope.getBindings()[name].some(bindingPath => {
+    let declaration = bindingPath.parent;
+    while (
+      declaration !== scopePath &&
+      !types.VariableDeclaration.check(declaration.node) &&
+      !isBlockScoped(declaration.node)
+    ) {
+      declaration = declaration.parent;
+    }
+    if (declaration === scopePath || !isBlockScoped(declaration.node)) {
+      // parameters, `var` declarations, ...
+      return true;
+    }
+    const blockPath = findBlockPath(declaration, scopePath);
+    return blockPath === scopePath || blockPath.node === scopeBlock;
+  });
+}
+
+/**
 * @mixin
 */
 const transformMethods = {
@@ -79,7 +247,11 @@ const transformMethods = {
       const node = path.value;
       const oldName = node.id.name;
       const rootScope = path.scope;
-      const rootPath = rootScope.path;
+      // `let`, `const` and other non-`var` declarations are only visible
+      // inside the block that contains them.
+      const rootPath = isBlockScoped(path.parent.node) ?
+        findBlockPath(path.parent, rootScope.path) :
+        rootScope.path;
       Collection.fromPaths([rootPath])
         .find(types.Identifier, {name: oldName})
         .filter(function(path) { // ignore non-variables
@@ -182,12 +354,13 @@ const transformMethods = {
         .forEach(function(path) {
           let scope = path.scope;
           while (scope && scope !== rootScope) {
-            if (scope.declares(oldName)) {
+            if (scopeDeclaresName(scope, oldName)) {
               return;
             }
             scope = scope.parent;
           }
-          if (scope) { // identifier must refer to declared variable
+          // identifier must refer to declared variable
+          if (scope && !isOutOfBlockScope(path, rootPath, oldName)) {
 
             // It may look like we filtered out properties,
             // but the filter only ignored property "keys", not "value"s

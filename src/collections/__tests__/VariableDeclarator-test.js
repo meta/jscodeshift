@@ -240,6 +240,128 @@ describe('VariableDeclarators', function() {
       ].join('\n'));
     });
 
+    describe('block scope', function() {
+      const source = [
+        'const x = 42;',
+        '{',
+        '  const x = 47;',
+        '  console.log(x);',
+        '}',
+        'console.log(x);',
+      ].join('\n');
+
+      function rename(source, index, parser) {
+        const ast = recast.parse(source, {parser: getParser(parser)});
+        Collection.fromNodes([ast.program])
+          .findVariableDeclarators('x')
+          .at(index)
+          .renameTo('xyz');
+        return recast.print(ast).code;
+      }
+
+      it('does not rename a variable that shadows it in a block', function() {
+        expect(rename(source, 0)).toBe([
+          'const xyz = 42;',
+          '{',
+          '  const x = 47;',
+          '  console.log(x);',
+          '}',
+          'console.log(xyz);',
+        ].join('\n'));
+      });
+
+      it('only renames a block scoped variable inside its block', function() {
+        expect(rename(source, 1)).toBe([
+          'const x = 42;',
+          '{',
+          '  const xyz = 47;',
+          '  console.log(xyz);',
+          '}',
+          'console.log(x);',
+        ].join('\n'));
+      });
+
+      it('renames references next to a block that shadows it', function() {
+        const source = [
+          'var x = 1;',
+          'function fn(list) {',
+          '  for (const x of list) {',
+          '    console.log(x);',
+          '  }',
+          '  switch (x) {',
+          '    case 1:',
+          '      let x = 2;',
+          '      console.log(x);',
+          '  }',
+          '  {',
+          '    const {a: x} = list;',
+          '    class Foo { bar() { return x; } }',
+          '  }',
+          '  return () => x;',
+          '}',
+        ].join('\n');
+        const expected = [
+          'var xyz = 1;',
+          'function fn(list) {',
+          '  for (const x of list) {',
+          '    console.log(x);',
+          '  }',
+          '  switch (xyz) {',
+          '    case 1:',
+          '      let x = 2;',
+          '      console.log(x);',
+          '  }',
+          '  {',
+          '    const {a: x} = list;',
+          '    class Foo { bar() { return x; } }',
+          '  }',
+          '  return () => xyz;',
+          '}',
+        ].join('\n');
+
+        expect(rename(source, 0)).toBe(expected);
+        expect(rename(source, 0, 'babylon')).toBe(expected);
+        expect(rename(source, 0, 'ts')).toBe(expected);
+      });
+
+      it('renames a variable declared in a loop or a switch', function() {
+        const source = [
+          'var x = 1;',
+          'for (const x of [x]) {',
+          '  console.log(x);',
+          '}',
+          'switch (x) {',
+          '  case 1:',
+          '    let x = 2;',
+          '    console.log(x);',
+          '}',
+        ].join('\n');
+
+        expect(rename(source, 1)).toBe([
+          'var x = 1;',
+          'for (const xyz of [xyz]) {',
+          '  console.log(xyz);',
+          '}',
+          'switch (x) {',
+          '  case 1:',
+          '    let x = 2;',
+          '    console.log(x);',
+          '}',
+        ].join('\n'));
+        expect(rename(source, 2)).toBe([
+          'var x = 1;',
+          'for (const x of [x]) {',
+          '  console.log(x);',
+          '}',
+          'switch (x) {',
+          '  case 1:',
+          '    let xyz = 2;',
+          '    console.log(xyz);',
+          '}',
+        ].join('\n'));
+      });
+    });
+
     describe('parsing with bablylon', function() {
       it('does not rename object property', function () {
         nodes = [
