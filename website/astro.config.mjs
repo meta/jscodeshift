@@ -22,6 +22,7 @@ export default defineConfig({
           items: [
             {label: 'API Reference', link: '/build/api-reference/'},
             {label: 'AST Grammar', link: '/build/ast-grammar/'},
+            {label: 'Cookbook', link: '/build/cookbook/'},
           ],
         },
         {
