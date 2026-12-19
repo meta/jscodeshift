@@ -29,6 +29,16 @@ describe('intersection', function() {
       input: [['foo', 'bar', 'baz'], ['foo'], ['bar']],
       output: [],
     },
+
+    'returns empty list for empty input': {
+      input: [],
+      output: [],
+    },
+
+    'returns empty list early when intersection becomes empty': {
+      input: [['foo'], ['bar'], ['foo', 'bar']],
+      output: [],
+    },
   });
 });
 

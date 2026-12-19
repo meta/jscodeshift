@@ -97,7 +97,9 @@ function getVistor(varNames, nodes) {
 
 function replaceNodes(src, varNames, nodes, parser) {
   const ast = recast.parse(src, {parser});
-  recast.visit(ast, getVistor(varNames, nodes));
+  if (varNames.length > 0) {
+    recast.visit(ast, getVistor(varNames, nodes));
+  }
   return ast;
 }
 
@@ -110,8 +112,15 @@ function getUniqueVarName() {
 module.exports = function withParser(parser) {
   function statements(template/*, ...nodes*/) {
     template = Array.from(template);
+    if (template.length === 0) {
+      return [];
+    }
     const nodes = Array.from(arguments).slice(1);
     const varNames = nodes.map(() => getUniqueVarName());
+    // Build string by interleaving varNames with template elements.
+    // When nodes is empty (template.length === 1), reduce returns template[0];
+    // otherwise iteration 1 has result=template[0], elem=template[1], i=1,
+    // so varNames[i - 1] accesses varNames[0], etc.
     const src = template.reduce(
       (result, elem, i) => result + varNames[i - 1] + elem
     );
