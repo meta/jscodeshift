@@ -108,7 +108,15 @@ function dirFiles (dir, callback, acc) {
   fs.readdir(dir, (err, files) => {
     // if dir does not exist or is not a directory, bail
     // (this should not happen as long as calls do the necessary checks)
-    if (err) throw err;
+    if (err) {
+      process.stdout.write(
+        err.code === 'ENOENT' ?
+          'Skipping path "' + dir + '" which does not exist.\n' :
+          'Skipping path "' + dir + '": ' + err.message + '\n'
+      );
+      done();
+      return;
+    }
 
     acc.remaining += files.length;
     files.forEach(file => {

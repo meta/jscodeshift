@@ -150,4 +150,22 @@ describe('ignoreFiles', function() {
       expect(ignores.shouldIgnore('.jenkins/build.js')).toBe(false);
     });
   });
+
+  it('warns and continues when an ignore config file cannot be read', function() {
+    const stderrSpy = jest
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true);
+    try {
+      expect(() => {
+        ignores.addFromFile('/nonexistent/path/to/.gitignore');
+      }).not.toThrow();
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Warning: Could not read ignore config file "/nonexistent/path/to/.gitignore":'
+        )
+      );
+    } finally {
+      stderrSpy.mockRestore();
+    }
+  });
 });

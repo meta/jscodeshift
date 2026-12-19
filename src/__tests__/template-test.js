@@ -120,6 +120,23 @@ while (i < 10) {
     .toEqual(expected);
   });
 
+  it('correctly parses statements without any interpolation', () => {
+    expect(
+      jscodeshift(statement`var a = 1;`).toSource()
+    ).toEqual('var a = 1;');
+
+    expect(
+      jscodeshift('foo;')
+        .find('ExpressionStatement')
+        .replaceWith(() => statements`var a = 1;\nvar b = 2;`)
+        .toSource()
+    ).toEqual('var a = 1;\nvar b = 2;');
+  });
+
+  it('returns an empty array for an empty template array', () => {
+    expect(statements([])).toEqual([]);
+  });
+
   for (const parser of ['babel', 'babylon', 'flow', 'ts', 'tsx']) {
     it(`asyncExpression correctly parses expressions with await -- ${parser}`, () => {
       const expected = '{\n  bar: await baz\n}'

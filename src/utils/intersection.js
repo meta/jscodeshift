@@ -6,8 +6,13 @@
  */
 
 module.exports = function(arrays) {
+  if (!arrays || arrays.length === 0) {
+    return [];
+  }
   const result = new Set(arrays[0]);
-  let resultSize = result.length;
+  if (result.size === 0) {
+    return [];
+  }
 
   let i, value, valuesToCheck;
   for (i = 1; i < arrays.length; i++) {
@@ -15,10 +20,9 @@ module.exports = function(arrays) {
     for (value of result) {
       if (!valuesToCheck.has(value)) {
         result.delete(value);
-        resultSize -= 1;
-      }
-      if (resultSize === 0) {
-        return [];
+        if (result.size === 0) {
+          return [];
+        }
       }
     }
   }

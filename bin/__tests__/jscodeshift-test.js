@@ -483,6 +483,21 @@ describe('jscodeshift CLI', () => {
         }
       );
     });
+
+    it('reports a descriptive error when parser-config JSON is invalid', () => {
+      const source = createTempFileWith('const x = 1;', 'source', '.js');
+      const badConfig = createTempFileWith('{invalid json');
+      const transform = createTransformWith('return fileInfo.source;');
+      return run([
+        '-t', transform,
+        '--parser-config', badConfig,
+        source,
+      ]).then(
+        out => {
+          expect(out[1]).toContain(`Failed to parse parser config file "${badConfig}":`);
+        }
+      );
+    });
   });
 
 });
