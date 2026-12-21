@@ -38,9 +38,11 @@ Usage: jscodeshift [OPTION]... PATH...
   or:  jscodeshift [OPTION]... -t TRANSFORM_PATH PATH...
   or:  jscodeshift [OPTION]... -t URL PATH...
   or:  jscodeshift [OPTION]... --stdin < file_list.txt
+  or:  git ls-files -z | jscodeshift [OPTION]... --stdin0
 
 Apply transform logic in TRANSFORM_PATH (recursively) to every PATH.
 If --stdin is set, each line of the standard input is used as a path.
+Use --stdin0 instead for NUL-separated paths, which can contain newlines.
 
 Options:
 "..." behind an option means that it can be supplied multiple times.
@@ -69,6 +71,8 @@ All options are also passed to the transformer, which means you can supply custo
   -s, --(no-)silent             do not write to stdout or stderr
                                 (default: false)
       --(no-)stdin              read file/directory list from stdin
+                                (default: false)
+      --(no-)stdin0             read NUL-separated paths from stdin
                                 (default: false)
   -t, --transform=FILE          path to the transform file. Can be either a local path or url
                                 (default: ./transform.js)

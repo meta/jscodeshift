@@ -23,7 +23,7 @@ const defaultExtensions = DEFAULT_EXTENSIONS.concat(['ts', 'tsx']).map(
 const parser = require('../src/argsParser')
   .options({
     transform: {
-      display_index: 15,
+      display_index: 16,
       abbr: 't',
       default: './transform.js',
       help: 'path to the transform file. Can be either a local path or url',
@@ -39,7 +39,7 @@ const parser = require('../src/argsParser')
       process: Number,
     },
     verbose: {
-      display_index: 16,
+      display_index: 17,
       abbr: 'v',
       choices: [0, 1, 2],
       default: 0,
@@ -128,7 +128,7 @@ const parser = require('../src/argsParser')
       default: false,
     },
     version: {
-      display_index: 17,
+      display_index: 18,
       help: 'print version and exit',
       callback: function() {
         const requirePackage = require('../utils/requirePackage');
@@ -147,12 +147,21 @@ const parser = require('../src/argsParser')
       flag: true,
       default: false,
     },
+    stdin0: {
+      display_index: 15,
+      help: 'read NUL-separated paths from stdin',
+      flag: true,
+      default: false,
+    },
   });
 
 let options, positionalArguments;
 try {
   ({options, positionalArguments} = parser.parse());
-  if (positionalArguments.length === 0 && !options.stdin) {
+  if (options.stdin && options.stdin0) {
+    throw new Error('Error: Cannot use --stdin and --stdin0 together.\n');
+  }
+  if (positionalArguments.length === 0 && !options.stdin && !options.stdin0) {
     process.stderr.write(
       'Error: You have to provide at least one file/directory to transform.' +
       '\n\n---\n\n' +
@@ -173,10 +182,16 @@ function run(paths, options) {
   );
 }
 
-if (options.stdin) {
+if (options.stdin || options.stdin0) {
   let buffer = '';
+  process.stdin.setEncoding('utf8');
   process.stdin.on('data', data => buffer += data);
-  process.stdin.on('end', () => run(buffer.split('\n'), options));
+  process.stdin.on('end', () => {
+    const paths = options.stdin0
+      ? buffer.split('\0').filter(Boolean)
+      : buffer.split('\n');
+    run(paths, options);
+  });
 } else {
   run(positionalArguments, options);
 }
