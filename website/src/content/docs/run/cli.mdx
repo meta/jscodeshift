@@ -134,6 +134,19 @@ Allows you to run silently (prevent writing to stdout or stderr).
 
 Allows you to run the transform over every line of standard input.
 
+### `--(no-)stdin0`
+
+`default: false`
+
+Read paths separated by NUL bytes instead of newlines. Use this option with
+`git ls-files -z` or `find -print0` to preserve filenames containing newlines.
+
+```bash
+git ls-files -z -- '*.js' | jscodeshift --stdin0 -t transform.js
+```
+
+Use either `--stdin` or `--stdin0` in a single command.
+
 ### `--transform=[FILE]`
 
 `aliases: -t`

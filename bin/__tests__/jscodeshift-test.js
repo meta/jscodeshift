@@ -95,6 +95,35 @@ describe('jscodeshift CLI', () => {
     );
   });
 
+  it('reads NUL-delimited paths with --stdin0', async () => {
+    // Windows doesn't allow newlines in filenames.
+    const name = process.platform === 'win32' ? 'two lines' : 'two\nlines';
+    const sourceA = createTempFileWith('a', name, '.js');
+    const sourceB = createTempFileWith('b', 'with spaces', '.js');
+    const transform = createTransformWith('return "new " + fileInfo.source;');
+    const input = [sourceA, sourceB, ''].join('\0');
+
+    const [, stderr, code] = await run(['--stdin0', '-t', transform], input);
+    expect(code).toBe(0);
+    expect(stderr).toBe('');
+    expect(readFile(sourceA)).toBe('new a');
+    expect(readFile(sourceB)).toBe('new b');
+  });
+
+  it('ignores empty input with --stdin0', async () => {
+    const transform = createTransformWith('return "unexpected";');
+    const [stdout, stderr, code] = await run(['--stdin0', '-t', transform], '');
+    expect(code).toBe(0);
+    expect(stderr).toBe('');
+    expect(stdout).toContain('No files selected');
+  });
+
+  it('rejects conflicting stdin delimiters', async () => {
+    const [, stderr, code] = await run(['--stdin', '--stdin0']);
+    expect(code).toBe(1);
+    expect(stderr).toContain('Cannot use --stdin and --stdin0 together');
+  });
+
   it('does not transform files in a dry run', () => {
     const sourceA = createTempFileWith('a', 'sourceA', '.js');
     const transform = createTransformWith(

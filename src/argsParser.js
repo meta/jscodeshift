@@ -55,9 +55,11 @@ Usage: jscodeshift [OPTION]... PATH...
   or:  jscodeshift [OPTION]... -t TRANSFORM_PATH PATH...
   or:  jscodeshift [OPTION]... -t URL PATH...
   or:  jscodeshift [OPTION]... --stdin < file_list.txt
+  or:  git ls-files -z | jscodeshift [OPTION]... --stdin0
 
 Apply transform logic in TRANSFORM_PATH (recursively) to every PATH.
 If --stdin is set, each line of the standard input is used as a path.
+Use --stdin0 instead for NUL-separated paths, which can contain newlines.
 
 Options:
 "..." behind an option means that it can be supplied multiple times.
