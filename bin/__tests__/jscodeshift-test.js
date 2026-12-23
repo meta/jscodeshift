@@ -146,6 +146,32 @@ describe('jscodeshift CLI', () => {
       expect(out[0]).toContain('Transformation error (expected failure)');
       expect(out[2]).toBe(0);
     });
+
+    it('returns exit code 1 when the transform cannot be loaded', async () => {
+      const source = createTempFileWith('a', undefined, '.js');
+      const transform = createTempFileWith(
+        'throw new Error("load failure");',
+        undefined,
+        '.js'
+      );
+      const out = await run([
+        '--no-babel', '--fail-on-error', '-t', transform,
+      ].concat(mode, source));
+      expect(out[1]).toContain('load failure');
+      expect(out[2]).toBe(1);
+    });
+  });
+
+  it('counts the files of a worker that exits early as errors', async () => {
+    const sources = ['a', 'b', 'c'].map(
+      content => createTempFileWith(content, undefined, '.js')
+    );
+    const transform = createTransformWith('process.exit(0);');
+    const out = await run(
+      ['--no-babel', '--cpus=1', '-t', transform].concat(sources)
+    );
+    expect(out[0]).toContain('files not processed: 3');
+    expect(out[0]).toContain('3 errors');
   });
 
   describe('Babel', () => {

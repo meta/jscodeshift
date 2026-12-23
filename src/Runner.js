@@ -216,11 +216,12 @@ function run(transformFile, paths, options) {
   }
 
   function transform(transformFile) {
+    let numFiles = 0;
     return getAllFiles(
       paths,
       name => !extensions || extensions.indexOf(path.extname(name)) != -1
     ).then(files => {
-        const numFiles = files.length;
+        numFiles = files.length;
 
         if (numFiles === 0) {
           process.stdout.write('No files selected, nothing to do. \n');
@@ -296,6 +297,19 @@ function run(transformFile, paths, options) {
       })
       .then(pendingWorkers =>
         Promise.all(pendingWorkers).then(() => {
+          // A worker that exits early, e.g. because the transform can't be
+          // loaded, doesn't report a status for the files it was sent.
+          const unprocessed = numFiles - Object.values(fileCounters)
+            .reduce((sum, count) => sum + count, 0);
+          if (unprocessed > 0) {
+            fileCounters.error += unprocessed;
+            log.error(
+              'A worker exited unexpectedly, files not processed: ' +
+              lineBreak(String(unprocessed)),
+              options.verbose
+            );
+          }
+
           const endTime = process.hrtime(startTime);
           const timeElapsed = (endTime[0] + endTime[1]/1e9).toFixed(3);
           if (!options.silent) {
