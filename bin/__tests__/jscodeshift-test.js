@@ -95,6 +95,23 @@ describe('jscodeshift CLI', () => {
     );
   });
 
+  it('accepts CRLF-delimited file lists with a trailing newline', () => {
+    const sourceA = createTempFileWith('a', 'sourceA', '.js');
+    const sourceB = createTempFileWith('b', 'sourceB', '.js');
+    const transform = createTransformWith(
+      'return "transform" + fileInfo.source;'
+    );
+
+    return run(
+      ['--stdin', '-t', transform],
+      [sourceA, sourceB].join('\r\n') + '\r\n'
+    ).then(out => {
+      expect(out[1]).toBe('');
+      expect(readFile(sourceA)).toBe('transforma');
+      expect(readFile(sourceB)).toBe('transformb');
+    });
+  });
+
   it('does not transform files in a dry run', () => {
     const sourceA = createTempFileWith('a', 'sourceA', '.js');
     const transform = createTransformWith(
