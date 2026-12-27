@@ -176,7 +176,10 @@ function run(paths, options) {
 if (options.stdin) {
   let buffer = '';
   process.stdin.on('data', data => buffer += data);
-  process.stdin.on('end', () => run(buffer.split('\n'), options));
+  process.stdin.on('end', () => {
+    const paths = buffer.split(/\r?\n/).filter(path => path.length > 0);
+    run(paths, options);
+  });
 } else {
   run(positionalArguments, options);
 }
