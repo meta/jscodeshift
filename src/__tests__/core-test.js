@@ -54,6 +54,21 @@ describe('core API', function() {
     expect(core(source).toSource()).toEqual(source);
   });
 
+  it(
+    'keeps the newline after an interpreter directive when ' +
+      'removing the first statement',
+    function () {
+      const j = core.withParser('babel');
+      const root = j('#!InterpreterDirective\na\nfunction _() {}\n');
+
+      root.find(j.ExpressionStatement).remove();
+
+      expect(root.toSource()).toEqual(
+        '#!InterpreterDirective\nfunction _() {}\n'
+      );
+    }
+  );
+
   it('plugins are called with core', function (done) {
     core.use(function (j) {
       expect(j).toBe(core);
