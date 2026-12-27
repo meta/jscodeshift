@@ -96,14 +96,19 @@ function shouldIgnore(path) {
   // paths. Match against the path with any leading traversal prefix stripped
   // so ignore behavior is consistent regardless of how the source path was
   // specified. See https://github.com/facebook/jscodeshift/issues/556
-  const normalizedPath = path.replace(/^(?:\.\.?[/\\])+/, '');
+  // Node's path utilities produce backslash-separated paths on Windows,
+  // while ignore patterns use the slash separator from gitignore syntax.
+  // Normalize separators before matching so the same patterns work on both
+  // platforms.
+  const normalizedSeparatorsPath = path.replace(/\\/g, '/');
+  const normalizedPath = normalizedSeparatorsPath.replace(/^(?:\.\.?\/)+/, '');
   // As in .gitignore, the last rule that matches the path decides whether it
   // is ignored.
   for (let i = rules.length - 1; i >= 0; i--) {
     const globs = rules[i].globs;
     if (
-      picomatch.isMatch(path, globs, { dot: true }) ||
-      (normalizedPath !== path &&
+      picomatch.isMatch(normalizedSeparatorsPath, globs, { dot: true }) ||
+      (normalizedPath !== normalizedSeparatorsPath &&
         picomatch.isMatch(normalizedPath, globs, { dot: true }))
     ) {
       return !rules[i].negated;
