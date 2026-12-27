@@ -173,7 +173,29 @@ const mutationMethods = {
   },
 
   remove: function() {
-    return this.forEach(path => path.prune());
+    return this.forEach(path => {
+      const bodyPath = path.parentPath;
+      const programPath = bodyPath && bodyPath.parentPath;
+
+      // Recast reuses the original source for an unchanged interpreter
+      // directive. When the first statement is pruned, that source no longer
+      // includes the newline separating the directive from the next statement.
+      // Copying the directive makes recast print it again with its newline.
+      if (
+        path.name === 0 &&
+        bodyPath &&
+        bodyPath.name === 'body' &&
+        programPath &&
+        programPath.value.type === 'Program' &&
+        programPath.value.interpreter
+      ) {
+        programPath.value.interpreter = {
+          ...programPath.value.interpreter,
+        };
+      }
+
+      path.prune();
+    });
   }
 
 };
