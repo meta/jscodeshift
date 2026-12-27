@@ -38,6 +38,11 @@ describe('ignoreFiles', function() {
       expect(ignores.shouldIgnore('/abs/src/node_modules/foo.js')).toBe(true);
     });
 
+    it('ignores Windows-style paths with backslash separators', function() {
+      expect(ignores.shouldIgnore('src\\node_modules\\foo.js')).toBe(true);
+      expect(ignores.shouldIgnore('..\\src\\node_modules\\foo.js')).toBe(true);
+    });
+
     // Regression test for https://github.com/facebook/jscodeshift/issues/556
     it('ignores matching paths that start with a `../` or `./` prefix', function() {
       expect(
