@@ -166,9 +166,8 @@ function parse(options, args=process.argv.slice(2)) {
         option = {
           key: realOptionName,
           full: realOptionName,
-          flag: !parsedOptions.hasOwnProperty(realOptionName) &&
-                value === null &&
-                isOption(args[i+1]),
+          flag: value === null &&
+                (i === args.length - 1 || isOption(args[i+1])),
           list: isList,
           process(value) {
             // Try to parse values as JSON to be compatible with nomnom

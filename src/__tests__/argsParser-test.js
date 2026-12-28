@@ -295,6 +295,22 @@ describe('argsParser', function() {
     });
   });
 
+  it('treats unknown options without a value as flags', function() {
+    const parser = argsParser.options({dry: {flag: true}});
+
+    [
+      [['bar', '--foo'], {foo: true}],
+      [['bar', '--no-foo'], {foo: false}],
+      [['bar', '--foo', '--foo', '--dry'], {foo: true, dry: true}],
+      [['bar', '--foo=1', '--foo'], {foo: true}],
+    ].forEach(([args, options]) => {
+      expect(parser.parse(args)).toEqual({
+        options,
+        positionalArguments: ['bar'],
+      });
+    });
+  });
+
   describe('flags', function() {
     const parser = argsParser.options({
       foo: {
