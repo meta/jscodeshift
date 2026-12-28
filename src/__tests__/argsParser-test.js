@@ -360,6 +360,17 @@ describe('argsParser', function() {
         });
     });
 
+    it('accepts flag=true and flag=false', function() {
+      expect(parser.parse(['--foo=false', '--another-bar=true']))
+        .toEqual({
+          options: {
+            foo: false,
+            bar: true,
+          },
+          positionalArguments: [],
+        });
+    });
+
     it('understands --no-prefixes', function() {
       expect(parser.parse(['--no-foo', '--no-another-bar']))
         .toEqual({

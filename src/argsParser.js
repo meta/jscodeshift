@@ -195,7 +195,7 @@ function parse(options, args=process.argv.slice(2)) {
         if (optionName.startsWith('--no-')) {
           value = false;
         } else if (value !== null) {
-          value = value === '1';
+          value = value === '1' || value === 'true';
         } else {
           value = true;
         }
