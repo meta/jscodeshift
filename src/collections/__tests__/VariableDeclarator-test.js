@@ -101,6 +101,23 @@ describe('VariableDeclarators', function() {
 
       expect(declarators.length).toBe(2);
     });
+
+    it.each(['babel', 'flow', 'babylon', 'ts', 'tsx'])(
+      'finds module imports (require) by module name with the %s parser',
+      function(parser) {
+        const j = require('../../core').withParser(parser);
+        const declarators = j([
+          'const foo = require("module");',
+          'const bar = require("module2");',
+          'const baz = require(name);',
+          'const qux = require();',
+        ].join('\n'))
+          .findVariableDeclarators()
+          .filter(j.filters.VariableDeclarator.requiresModule('module'));
+
+        expect(declarators.nodes().map(node => node.id.name)).toEqual(['foo']);
+      }
+    );
   });
 
   describe('Transform', function() {
