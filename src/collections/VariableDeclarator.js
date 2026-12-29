@@ -55,10 +55,11 @@ const filterMethods = {
           !astNodesAreEquivalent(node.init.callee, requireIdentifier)) {
         return false;
       }
+      // The name is a `StringLiteral` with the babylon, ts and tsx parsers and a
+      // `Literal` with the others. `Literal.check` accepts both.
+      const source = node.init.arguments[0];
       return !names ||
-        names.some(
-          n => astNodesAreEquivalent(node.init.arguments[0], b.literal(n))
-        );
+        (types.Literal.check(source) && names.includes(source.value));
     };
   }
 };
