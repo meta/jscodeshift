@@ -16,6 +16,7 @@ jest.setTimeout(600000); // 10 minutes
 
 const child_process = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const testUtils = require('../../utils/testUtils');
 
@@ -405,6 +406,91 @@ describe('jscodeshift CLI', () => {
         }
       );
     });
+  });
+
+  describe('glob paths', () => {
+    // https://github.com/facebook/jscodeshift/issues/439
+    const transform = createTransformWith(
+      'return "transform" + fileInfo.source;'
+    );
+    let root;
+
+    function write(name) {
+      const file = path.join(root, name);
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, 'a');
+    }
+
+    function transformed(name) {
+      return readFile(path.join(root, name)) === 'transforma';
+    }
+
+    beforeEach(() => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'jscodeshift-glob-'));
+      write('src/top.stories.js');
+      write('src/a/b/nested.stories.js');
+      write('src/a/b/other.js');
+    });
+
+    afterEach(() => {
+      fs.rmSync(root, {recursive: true, force: true});
+    });
+
+    it('transforms only the files that match', async () => {
+      const out = await run(
+        ['-t', transform, 'src/**/*.stories.js'], null, root
+      );
+      expect(out[1]).toBe('');
+      expect(transformed('src/top.stories.js')).toBe(true);
+      expect(transformed('src/a/b/nested.stories.js')).toBe(true);
+      expect(transformed('src/a/b/other.js')).toBe(false);
+    });
+
+    it('supports absolute and parent directory patterns', async () => {
+      await run(['-t', transform, path.join(root, 'src/*.js')]);
+      expect(transformed('src/top.stories.js')).toBe(true);
+      expect(transformed('src/a/b/nested.stories.js')).toBe(false);
+
+      await run(
+        ['-t', transform, '../a/**/other.js'], null, path.join(root, 'src/a')
+      );
+      expect(transformed('src/a/b/other.js')).toBe(true);
+      expect(transformed('src/a/b/nested.stories.js')).toBe(false);
+    });
+
+    it('respects --extensions and --ignore-pattern', async () => {
+      write('src/a/b/nested.stories.ts');
+      await run(
+        [
+          '-t', transform, '--extensions=js', '--ignore-pattern=top.*',
+          'src/**/*.stories.*',
+        ],
+        null,
+        root
+      );
+      expect(transformed('src/a/b/nested.stories.js')).toBe(true);
+      expect(transformed('src/a/b/nested.stories.ts')).toBe(false);
+      expect(transformed('src/top.stories.js')).toBe(false);
+    });
+
+    it('prefers an existing path over a pattern', async () => {
+      write('src/[id].js');
+      write('src/i.js');
+      await run(['-t', transform, 'src/[id].js'], null, root);
+      expect(transformed('src/[id].js')).toBe(true);
+      expect(transformed('src/i.js')).toBe(false);
+    });
+
+    it.each(['src/**/*.nope.js', 'missing/**/*.js', '!src/**/*.js'])(
+      'skips %s',
+      async pattern => {
+        const out = await run(['-t', transform, pattern], null, root);
+        expect(out[1]).toContain(`Skipping path ${pattern} which does not exist`);
+        expect(out[0]).toContain('No files selected');
+        expect(transformed('src/top.stories.js')).toBe(false);
+        expect(out[2]).toBe(0);
+      }
+    );
   });
 
   describe('output', () => {

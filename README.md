@@ -82,6 +82,13 @@ This passes the source of all passed through the transform module specified
 with `-t` or `--transform` (defaults to `transform.js` in the current
 directory). The next section explains the structure of the transform module.
 
+A `PATH` can also be a glob pattern. Quote it so that it works the same in every
+shell:
+
+```
+$ jscodeshift -t transform.js 'src/**/*.stories.js'
+```
+
 ## Usage (JS)
 
 ```js

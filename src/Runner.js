@@ -14,6 +14,7 @@ const fs = require('graceful-fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const picomatch = require('picomatch');
 const ignores = require('./ignoreFiles');
 
 const tmp = require('tmp');
@@ -135,13 +136,41 @@ function dirFiles (dir, callback, acc) {
   });
 }
 
+// Resolves to the files that match a glob pattern, or to an empty list if
+// `pattern` is not a glob. Negated patterns (`!foo/*.js`) are not supported.
+function globFiles(pattern) {
+  const {base, glob, isGlob, negated} = picomatch.scan(pattern);
+  if (!isGlob || negated) {
+    return Promise.resolve([]);
+  }
+
+  const dir = base || '.';
+  const isMatch = picomatch(glob);
+  return new Promise(resolve => {
+    fs.stat(dir, (err, stat) => {
+      if (err || !stat.isDirectory()) {
+        resolve([]);
+        return;
+      }
+      dirFiles(dir, files => resolve(files.filter(
+        file => isMatch(path.relative(dir, file).split(path.sep).join('/'))
+      )));
+    });
+  });
+}
+
 function getAllFiles(paths, filter) {
   return Promise.all(
     paths.map(file => new Promise(resolve => {
       fs.lstat(file, (err, stat) => {
         if (err) {
-          process.stderr.write('Skipping path ' + file + ' which does not exist. \n');
-          resolve([]);
+          // The shell may not have expanded a glob, e.g. because it was quoted
+          globFiles(file).then(files => {
+            if (files.length === 0) {
+              process.stderr.write('Skipping path ' + file + ' which does not exist. \n');
+            }
+            resolve(files.filter(filter));
+          });
           return;
         }
 
